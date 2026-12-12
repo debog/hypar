@@ -1,7 +1,6 @@
 AC_INIT([hypar],[4.1],[debojyoti.ghosh@gmail.com])
 AC_CONFIG_SRCDIR([config.h.in])
 AC_CONFIG_HEADERS([config.h])
-echo -n AC_PACKAGE_VERSION>VERSION
 AC_SUBST(PACKAGE_VERSION)
 AC_MSG_NOTICE([hypar AC_PACKAGE_VERSION])
 
