@@ -102,3 +102,19 @@ if(NOT ENABLE_SERIAL)
 else()
     message(STATUS "MPIFunctions tests disabled in serial mode")
 endif()
+
+# Test of the shared library
+if(ENABLE_SHARED)
+    add_executable(test_library Library/test_library.c)
+    target_link_libraries(test_library hypar_shared)
+    if(NOT ENABLE_SERIAL AND MPIEXEC_EXECUTABLE)
+        add_test(NAME test_library
+            COMMAND ${MPIEXEC_EXECUTABLE} ${MPIEXEC_NUMPROC_FLAG} 2
+            ${MPIEXEC_PREFLAGS}
+            $<TARGET_FILE:test_library>
+            ${MPIEXEC_POSTFLAGS}
+        )
+    else()
+        add_test(NAME test_library COMMAND test_library)
+    endif()
+endif()

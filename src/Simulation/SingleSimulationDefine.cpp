@@ -19,7 +19,7 @@ int SingleSimulation::define( int a_rank, /*!< MPI rank of this process */
   m_rank = a_rank;
   m_nproc = a_nproc;
 
-  m_sim = new SimulationObject;
+  m_sim = new SimulationObject();
   m_sim->solver.my_idx = 0;
   m_sim->solver.nsims = 1;
   m_sim->mpi.rank = m_rank;

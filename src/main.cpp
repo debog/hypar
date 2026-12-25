@@ -234,7 +234,7 @@ static void initializePythonPlotting(int);
 */
 int main(int argc, char **argv)
 {
-  int ierr = 0, rank = 0;
+  int ierr = 0, rank = 0, comm = 0;
 
 #ifdef serial
   printf("HyPar - Serial Version\n");
@@ -245,6 +245,7 @@ int main(int argc, char **argv)
   MPI_Comm_dup(MPI_COMM_WORLD, &world);
   MPI_Comm_rank(MPI_COMM_WORLD,&rank );
   MPI_Comm_size(MPI_COMM_WORLD,&nproc);
+  comm = MPI_Comm_c2f(world);
   if (!rank) printf("HyPar - Parallel (MPI) version with %d processes\n",nproc);
 #endif
 
@@ -259,7 +260,7 @@ int main(int argc, char **argv)
 #endif
 
   HyParInstance *run = NULL;
-  ierr = HyParCreate(&run);       if (ierr) { return(ierr); }
+  ierr = HyParCreate(&run, comm); if (ierr) { return(ierr); }
   ierr = HyParInitialize(run);    if (ierr) { return(ierr); }
   ierr = HyParSolve(run);         if (ierr) { return(ierr); }
   ierr = HyParDestroy(&run);      if (ierr) { return(ierr); }

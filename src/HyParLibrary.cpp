@@ -1,5 +1,5 @@
 /*! @file HyParLibrary.cpp
-    @brief Functions that run a simulation
+    @brief C interface of HyPar
     @author Debojyoti Ghosh
 */
 
@@ -16,13 +16,17 @@
 #include <simulation_library.h>
 #include <hypar_library.h>
 
-/*! \brief A simulation, with what is needed to run it */
+/*! \brief A simulation run through the C interface */
 struct HyParInstance
 {
   Simulation     *m_sim;          /*!< the simulation object */
+#ifndef serial
+  MPI_Comm        m_comm;         /*!< communicator of the simulation */
+#endif
   int             m_rank,         /*!< MPI rank of this process */
                   m_nproc;        /*!< number of MPI ranks */
   bool            m_use_petscts;  /*!< use PETSc time integration */
+  bool            m_initialized;  /*!< HyParInitialize() was completed */
   struct timeval  m_start;        /*!< time at which this object was created */
 };
 
@@ -75,8 +79,15 @@ static int checkStep( const HyParInstance*  a_run,  /*!< the simulation */
   return a_ierr;
 }
 
+/*! Version of the interface */
+int HyParLibraryVersion(void)
+{
+  return _HYPAR_LIBRARY_VERSION_;
+}
+
 /*! Create a simulation */
-int HyParCreate(HyParInstance **a_run /*!< the simulation created */)
+int HyParCreate(HyParInstance **a_run,  /*!< the simulation created */
+                int             a_comm  /*!< Fortran handle of the MPI communicator */ )
 {
   *a_run = NULL;
   HyParInstance *run = new HyParInstance();
@@ -84,15 +95,27 @@ int HyParCreate(HyParInstance **a_run /*!< the simulation created */)
   gettimeofday(&run->m_start,NULL);
 
 #ifndef serial
-  MPI_Comm_rank(MPI_COMM_WORLD,&run->m_rank );
-  MPI_Comm_size(MPI_COMM_WORLD,&run->m_nproc);
+  run->m_comm = MPI_Comm_f2c(a_comm);
+  MPI_Comm_rank(run->m_comm,&run->m_rank );
+  MPI_Comm_size(run->m_comm,&run->m_nproc);
 #endif
 
   int sim_type = -1;
   if (!run->m_rank) { sim_type = simulationType(); }
 
 #ifndef serial
-  MPI_Bcast(&sim_type, 1, MPI_INT, 0, MPI_COMM_WORLD);
+  MPI_Bcast(&sim_type, 1, MPI_INT, 0, run->m_comm);
+  if (sim_type > _SIM_TYPE_SINGLE_) {
+    int result;
+    MPI_Comm_compare(run->m_comm, MPI_COMM_WORLD, &result);
+    if ((result != MPI_IDENT) && (result != MPI_CONGRUENT)) {
+      if (!run->m_rank) {
+        fprintf(stderr, "ERROR: ensemble and sparse grids simulations need all the ranks of MPI_COMM_WORLD.\n");
+      }
+      delete run;
+      return 1;
+    }
+  }
 #endif
 
   if (sim_type == _SIM_TYPE_SINGLE_) {
@@ -120,7 +143,7 @@ int HyParCreate(HyParInstance **a_run /*!< the simulation created */)
   }
 
 #ifndef serial
-  ierr = checkStep(run, "mpiCommDup", run->m_sim->mpiCommDup());
+  ierr = checkStep(run, "mpiCommDup", run->m_sim->mpiCommDup(run->m_comm));
   if (ierr) { return ierr; }
 #endif
 
@@ -180,6 +203,7 @@ int HyParInitialize(HyParInstance *a_run /*!< the simulation */)
   ierr = checkStep(a_run, "InitializationWrapup", sim->InitializationWrapup());
   if (ierr) { return ierr; }
 
+  a_run->m_initialized = true;
   return 0;
 }
 
@@ -190,7 +214,7 @@ int HyParSolve(HyParInstance *a_run /*!< the simulation */)
   int ierr;
 
 #ifndef serial
-  MPI_Barrier(MPI_COMM_WORLD);
+  MPI_Barrier(a_run->m_comm);
 #endif
   gettimeofday(&solve_start,NULL);
 #ifdef with_petsc
@@ -208,7 +232,7 @@ int HyParSolve(HyParInstance *a_run /*!< the simulation */)
   if (ierr) { return ierr; }
   gettimeofday(&solve_end,NULL);
 #ifndef serial
-  MPI_Barrier(MPI_COMM_WORLD);
+  MPI_Barrier(a_run->m_comm);
 #endif
   gettimeofday(&main_end,NULL);
 
@@ -216,9 +240,8 @@ int HyParSolve(HyParInstance *a_run /*!< the simulation */)
   double main_runtime = elapsedSeconds(a_run->m_start, main_end);
   double solver_runtime = elapsedSeconds(solve_start, solve_end);
 #ifndef serial
-  MPI_Comm world = MPI_COMM_WORLD;
-  ierr = MPIMax_double(&main_runtime,&main_runtime,1,&world); if (ierr) { return ierr; }
-  ierr = MPIMax_double(&solver_runtime,&solver_runtime,1,&world); if (ierr) { return ierr; }
+  ierr = MPIMax_double(&main_runtime,&main_runtime,1,&a_run->m_comm); if (ierr) { return ierr; }
+  ierr = MPIMax_double(&solver_runtime,&solver_runtime,1,&a_run->m_comm); if (ierr) { return ierr; }
 #endif
 
   /* Write errors and other data */
@@ -226,11 +249,14 @@ int HyParSolve(HyParInstance *a_run /*!< the simulation */)
   return 0;
 }
 
-/*! Free a simulation */
+/*! Free a simulation; the arrays of one whose initialization failed cannot be freed, since only
+    some of them were allocated. */
 int HyParDestroy(HyParInstance **a_run /*!< the simulation */)
 {
-  delete (*a_run)->m_sim;
-  delete *a_run;
-  *a_run = NULL;
+  if (*a_run) {
+    if ((*a_run)->m_initialized) { delete (*a_run)->m_sim; }
+    delete *a_run;
+    *a_run = NULL;
+  }
   return 0;
 }
