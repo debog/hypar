@@ -147,6 +147,14 @@ For shared-memory parallelization:
 cmake -DENABLE_OMP=ON ..
 ```
 
+#### As a Shared Library
+
+To also build `libhypar.so`, for running HyPar from another program (see the [usage guide](usage.md)):
+
+```bash
+cmake -DENABLE_SHARED=ON ..
+```
+
 #### With FFTW
 
 For Fourier transform capabilities (requires MPI):

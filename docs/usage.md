@@ -47,6 +47,27 @@ or specify PETSc options on the command line:
 /path/to/hypar/bin/HyPar -use-petscts -ts_type rk -ts_rk_type 3
 ```
 
+### Running HyPar from Another Program
+
+HyPar can be built as a shared library (CMake option `-DENABLE_SHARED=ON`) with a C interface, declared in `include/hypar_library.h`. A program links to the library or loads it at run time, and runs a simulation on the MPI ranks of a communicator:
+
+```c
+#include <hypar_library.h>
+
+HyParInstance *run = NULL;
+int ierr;
+ierr = HyParCreate(&run, MPI_Comm_c2f(comm)); if (ierr) { return ierr; }
+ierr = HyParInitialize(run);                  if (ierr) { return ierr; }
+ierr = HyParSolve(run);                       if (ierr) { return ierr; }
+ierr = HyParDestroy(&run);                    if (ierr) { return ierr; }
+```
+
+- The input files are read from the working directory, and the output files are written to it, as with the executable.
+- The program initializes and finalizes MPI (and PETSc, for PETSc time integration).
+- Any number of simulations can be run, one after another; different communicators can run different simulations at the same time, each in its own directory.
+- Ensemble and sparse grids simulations need all the ranks of `MPI_COMM_WORLD`.
+- `HyParLibraryVersion()` returns the version of the interface, for programs that load the library at run time.
+
 ## Required Input Files
 
 ### 1. solver.inp (Mandatory)

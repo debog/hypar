@@ -89,9 +89,7 @@ if(ENABLE_CUDA)
     add_hypar_cuda_library(ArrayFunctions_GPU ArrayFunctions)
 endif()
 
-add_executable(HyPar main.cpp)
-
-target_link_libraries(HyPar
+set(HYPAR_LIBRARIES
     SparseGrids
     Simulation
     HyParFunctions
@@ -130,7 +128,7 @@ target_link_libraries(HyPar
 )
 
 if(ENABLE_CUDA)
-    target_link_libraries(HyPar
+    list(APPEND HYPAR_LIBRARIES
         HyParFunctions_GPU
         BoundaryConditions_GPU
         NavierStokes2D_GPU
@@ -142,4 +140,19 @@ if(ENABLE_CUDA)
     )
 endif()
 
+add_executable(HyPar main.cpp HyParLibrary.cpp)
+target_link_libraries(HyPar ${HYPAR_LIBRARIES})
 install(TARGETS HyPar DESTINATION bin)
+
+# HyPar as a shared library, with the interface in hypar_library.h
+if(ENABLE_SHARED)
+    add_library(hypar_shared SHARED HyParLibrary.cpp)
+    set_target_properties(hypar_shared PROPERTIES OUTPUT_NAME hypar)
+    target_include_directories(hypar_shared INTERFACE ${CMAKE_SOURCE_DIR}/include)
+    target_link_libraries(hypar_shared PRIVATE ${HYPAR_LIBRARIES})
+    if(NOT APPLE)
+        # its own functions, whatever the names in the program that loads it
+        target_link_libraries(hypar_shared PRIVATE -Wl,-Bsymbolic)
+    endif()
+    install(TARGETS hypar_shared DESTINATION lib)
+endif()

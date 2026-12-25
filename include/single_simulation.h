@@ -145,9 +145,9 @@ class SingleSimulation : public Simulation
 
 #ifndef serial
     /*! Create duplicate MPI communicators */
-    inline int mpiCommDup()
+    inline int mpiCommDup(MPI_Comm a_comm /*!< communicator to duplicate */)
     {
-      MPI_Comm_dup(MPI_COMM_WORLD, &(m_sim->mpi.world));
+      MPI_Comm_dup(a_comm, &(m_sim->mpi.world));
       return 0;
     }
 #endif
