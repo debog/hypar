@@ -249,6 +249,27 @@ int HyParSolve(HyParInstance *a_run /*!< the simulation */)
   return 0;
 }
 
+/*! The part of the grid that this rank holds */
+int HyParLocalGrid( HyParInstance *a_run,   /*!< the simulation */
+                    int           *a_ndims, /*!< number of dimensions */
+                    int           *a_nvars, /*!< number of solution components */
+                    int           *a_start, /*!< global index of the first point, by dimension */
+                    int           *a_size   /*!< number of points, by dimension */ )
+{
+  if (!a_run->m_initialized) { return 1; }
+  return checkStep(a_run, "LocalGrid", a_run->m_sim->LocalGrid(a_ndims, a_nvars, a_start, a_size));
+}
+
+/*! Compute the right-hand side of the semi-discrete equation */
+int HyParComputeRHS(HyParInstance *a_run, /*!< the simulation */
+                    const double  *a_u,   /*!< solution on this rank */
+                    double        a_t,    /*!< time */
+                    double        *a_rhs  /*!< right-hand side on this rank */ )
+{
+  if (!a_run->m_initialized) { return 1; }
+  return checkStep(a_run, "ComputeRHS", a_run->m_sim->ComputeRHS(a_u, a_t, a_rhs));
+}
+
 /*! Free a simulation; the arrays of one whose initialization failed cannot be freed, since only
     some of them were allocated. */
 int HyParDestroy(HyParInstance **a_run /*!< the simulation */)

@@ -88,6 +88,14 @@ class Simulation
     /*! Run the simulation using native time integrators */
     virtual int Solve() = 0;
 
+    /*! The part of the grid on this rank: number of dimensions and components, global index of the
+        first point and number of points in each dimension; an error if not implemented */
+    virtual int LocalGrid(int*, int*, int*, int*) const { return 1; }
+
+    /*! Compute the right-hand side of the semi-discrete equation from a given solution and time;
+        an error if not implemented */
+    virtual int ComputeRHS(const double*, double, double*) { return 1; }
+
     /*! Write simulation errors and wall times to file */
     virtual void WriteErrors(double, double) = 0;
 
