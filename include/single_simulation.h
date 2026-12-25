@@ -128,6 +128,12 @@ class SingleSimulation : public Simulation
       return retval;
     }
 
+    /*! The part of the grid on this rank */
+    int LocalGrid(int*, int*, int*, int*) const;
+
+    /*! Compute the right-hand side of the semi-discrete equation */
+    int ComputeRHS(const double*, double, double*);
+
     /*! Write simulation errors and wall times to file */
     inline void WriteErrors(double a_wt_solver,
                             double a_wt_total )
@@ -177,6 +183,9 @@ class SingleSimulation : public Simulation
           m_nproc;            /*!< Total number of MPI ranks */
 
     SimulationObject* m_sim;  /*< Simulation object */
+
+    std::vector<double> m_rhs_solution, /*!< Solution with ghost points, in ComputeRHS() */
+                        m_rhs_value;    /*!< Right-hand side with ghost points, in ComputeRHS() */
 
   private:
 

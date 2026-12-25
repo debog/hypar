@@ -3,7 +3,8 @@
  *  @author Debojyoti Ghosh
  *
  *  Each MPI rank runs its own simulation of a sine wave advected over one period, in its own
- *  directory. The error must be small, and running it again must give the same solution.
+ *  directory. The error must be small, and running it again must give the same solution. The error
+ *  must also be small when this program integrates in time with the right-hand side of HyPar.
 */
 
 #include <stdio.h>
@@ -78,11 +79,35 @@ static int runSimulation(int comm, double *solution)
   return ierr;
 }
 
+/* Integrate the simulation in the working directory to one period by a third-order Runge-Kutta
+   method of this program, which takes the right-hand side from HyPar */
+static int integrateRHS(int comm, double *u)
+{
+  HyParInstance *run = NULL;
+  int i, stage, step, ierr, ndims, nvars, start[1], size[1];
+  double old[N_POINTS], rhs[N_POINTS], dt = 0.0125;
+  const double a[3] = {0.0, 0.75, 1.0/3.0};
+  ierr = HyParCreate(&run,comm);  if (ierr) { return ierr; }
+  ierr = HyParInitialize(run);    if (ierr) { return ierr; }
+  ierr = HyParLocalGrid(run,&ndims,&nvars,start,size);  if (ierr) { return ierr; }
+  if ((ndims != 1) || (nvars != 1) || (start[0] != 0) || (size[0] != N_POINTS)) { return 1; }
+
+  for (i = 0; i < N_POINTS; i++) { u[i] = sin(8.0*atan(1.0)*i/N_POINTS); }
+  for (step = 0; step < 80; step++) {
+    memcpy(old,u,sizeof(old));
+    for (stage = 0; stage < 3; stage++) {
+      ierr = HyParComputeRHS(run,u,step*dt,rhs);  if (ierr) { return ierr; }
+      for (i = 0; i < N_POINTS; i++) { u[i] = a[stage]*old[i] + (1.0-a[stage])*(u[i]+dt*rhs[i]); }
+    }
+  }
+  return HyParDestroy(&run);
+}
+
 int main(int argc, char **argv)
 {
   int i, rank = 0, comm = 0, failed = 0, n_failed = 0;
   char directory[64];
-  double first[N_POINTS], second[N_POINTS], error = 0.0, difference = 0.0;
+  double first[N_POINTS], second[N_POINTS], own[N_POINTS], error = 0.0, difference = 0.0, error_own = 0.0;
 
 #ifndef serial
   MPI_Init(&argc,&argv);
@@ -93,16 +118,18 @@ int main(int argc, char **argv)
   sprintf(directory,"test_library_%d",rank);
   mkdir(directory,0755);
   failed = (chdir(directory) != 0) || (HyParLibraryVersion() != _HYPAR_LIBRARY_VERSION_)
-           || writeInputs() || runSimulation(comm,first) || runSimulation(comm,second);
+           || writeInputs() || runSimulation(comm,first) || runSimulation(comm,second)
+           || integrateRHS(comm,own);
 
   if (!failed) {
     for (i = 0; i < N_POINTS; i++) {
       error = fmax(error, fabs(first[i]-sin(8.0*atan(1.0)*i/N_POINTS)));
       difference = fmax(difference, fabs(first[i]-second[i]));
+      error_own = fmax(error_own, fabs(own[i]-sin(8.0*atan(1.0)*i/N_POINTS)));
     }
-    failed = (error > TOLERANCE) || (difference > 0.0);
-    printf("[%s] rank %d: error %1.4e, difference of the second run %1.4e\n",
-           (failed ? "FAIL" : "PASS"), rank, error, difference);
+    failed = (error > TOLERANCE) || (difference > 0.0) || !(error_own <= TOLERANCE);
+    printf("[%s] rank %d: error %1.4e, difference of the second run %1.4e, error with own time integration %1.4e\n",
+           (failed ? "FAIL" : "PASS"), rank, error, difference, error_own);
   } else {
     printf("[FAIL] rank %d: a simulation did not run\n",rank);
   }
