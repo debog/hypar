@@ -6,6 +6,7 @@ set(CMAKE_CXX_STANDARD 11)
 
 option(ENABLE_SERIAL "Enable serial mode" OFF)
 option(ENABLE_CUDA "Enable CUDA support" OFF)
+option(ENABLE_SHARED "Also build HyPar as a shared library" OFF)
 option(ENABLE_OMP "Enable OpenMP threads" OFF)
 option(ENABLE_SCALAPACK "Enable ScaLAPACK" OFF)
 option(ENABLE_FFTW "Enable FFTW" OFF)
@@ -22,6 +23,10 @@ endif()
 if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
     set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -std=c++11")
     link_libraries(m)
+endif()
+
+if(ENABLE_SHARED)
+    set(CMAKE_POSITION_INDEPENDENT_CODE ON)
 endif()
 
 if(ENABLE_SERIAL)

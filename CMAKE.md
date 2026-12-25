@@ -68,6 +68,13 @@ Enable FFTW for FFT operations (requires MPI, not available in serial mode):
 cmake -DENABLE_FFTW=ON ..
 ```
 
+### Shared Library
+Also build HyPar as a shared library (`build/src/libhypar.so`), to run it from another program:
+```bash
+cmake -DENABLE_SHARED=ON ..
+```
+The interface is declared in `include/hypar_library.h`; see *Running HyPar from Another Program* in `docs/usage.md`.
+
 ### Python Support
 Enable Python features (requires environment variables to be set):
 ```bash
@@ -101,6 +108,7 @@ cmake --install .
 
 This will install:
 - The `HyPar` executable to `<prefix>/bin/`
+- The shared library to `<prefix>/lib/`, if enabled
 - Header files to `<prefix>/include/`
 - Documentation to `<prefix>/share/doc/hypar/`
 

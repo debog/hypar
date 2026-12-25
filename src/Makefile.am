@@ -22,7 +22,7 @@ SUBDIRS = \
   TridiagLU
 
 bin_PROGRAMS = HyPar
-HyPar_SOURCES = main.cpp
+HyPar_SOURCES = main.cpp HyParLibrary.cpp
 HyPar_LDADD = \
   SparseGrids/libSparseGrids.a \
   Simulation/libSimulation.a \

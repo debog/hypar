@@ -158,10 +158,10 @@ class EnsembleSimulation : public Simulation
 
 #ifndef serial
     /*! Create duplicate MPI communicators */
-    inline int mpiCommDup()
+    inline int mpiCommDup(MPI_Comm a_comm /*!< communicator to duplicate */)
     {
       for (int n = 0; n < m_nsims; n++) {
-        MPI_Comm_dup(MPI_COMM_WORLD, &(m_sims[n].mpi.world));
+        MPI_Comm_dup(a_comm, &(m_sims[n].mpi.world));
       }
       return 0;
     }
