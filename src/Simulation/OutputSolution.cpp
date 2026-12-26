@@ -22,6 +22,7 @@
 
 /* Function declarations */
 extern "C" void IncrementFilenameIndex(char*,int);
+extern "C" int CallOutputFunction(void*,void*,double);
 
 /*! Write out the solution to file */
 int OutputSolution( void*   s,      /*!< Array of simulation objects of type #SimulationObject */
@@ -37,12 +38,13 @@ int OutputSolution( void*   s,      /*!< Array of simulation objects of type #Si
     HyPar*        solver = &(simobj[ns].solver);
     MPIVariables* mpi    = &(simobj[ns].mpi);
 
-    if ((!solver->WriteOutput) && (strcmp(solver->plot_solution,"yes"))) continue;
+    if ((!solver->WriteOutput) && (!solver->OutputFunction) && (strcmp(solver->plot_solution,"yes"))) continue;
 
     /* time integration module may have auxiliary arrays to write out, so get them */
     int NSolutions = 0;
     IERR TimeGetAuxSolutions(&NSolutions,NULL,solver,-1,ns); CHECKERR(ierr);
     if (NSolutions > 10) NSolutions = 10;
+    if (solver->OutputFunction) NSolutions = 0;
 
     int  nu;
     char fname_root[_MAX_STRING_SIZE_];
@@ -101,16 +103,21 @@ int OutputSolution( void*   s,      /*!< Array of simulation objects of type #Si
     }
 #endif
 
-    WriteArray(  solver->ndims,
-                 solver->nvars,
-                 solver->dim_global,
-                 solver->dim_local,
-                 solver->ghosts,
-                 solver->x,
-                 solver->u,
-                 solver,
-                 mpi,
-                 fname_root );
+    if (solver->OutputFunction) {
+      int error = CallOutputFunction(solver, mpi, a_time);
+      if (error) { return error; }
+    } else {
+      WriteArray(  solver->ndims,
+                   solver->nvars,
+                   solver->dim_global,
+                   solver->dim_local,
+                   solver->ghosts,
+                   solver->x,
+                   solver->u,
+                   solver,
+                   mpi,
+                   fname_root );
+    }
 
     if (!strcmp(solver->plot_solution, "yes")) {
       PlotArray(   solver->ndims,

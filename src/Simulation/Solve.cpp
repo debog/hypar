@@ -105,7 +105,7 @@ int Solve(  void  *s,     /*!< Array of simulation objects of type #SimulationOb
                                           TS.waqt );
           }
         }
-        OutputSolution(sim, nsims, TS.waqt);
+        if (OutputSolution(sim, nsims, TS.waqt)) { return 1; }
 #ifdef with_librom
         op_times_arr.push_back(TS.waqt);
 #endif
@@ -146,7 +146,7 @@ int Solve(  void  *s,     /*!< Array of simulation objects of type #SimulationOb
                                           TS.waqt );
           }
         }
-        OutputSolution(sim, nsims, TS.waqt);
+        if (OutputSolution(sim, nsims, TS.waqt)) { return 1; }
 #ifdef with_librom
         op_times_arr.push_back(TS.waqt);
 #endif
@@ -177,7 +177,7 @@ int Solve(  void  *s,     /*!< Array of simulation objects of type #SimulationOb
                                       t_final );
       }
     }
-    OutputSolution(sim, nsims, t_final);
+    if (OutputSolution(sim, nsims, t_final)) { return 1; }
 
 #ifdef with_librom
     op_times_arr.push_back(TS.waqt);

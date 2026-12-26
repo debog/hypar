@@ -42,6 +42,30 @@ int HyParLibraryVersion(void);
     sparse grids simulations need all the ranks of MPI_COMM_WORLD. */
 int HyParCreate(HyParInstance**, int);
 
+/*! A function that gives the grid and the initial solution on the points of a rank, without ghost
+    points: context, numbers of dimensions and components, in each dimension the global index of the
+    first point and the number of points; then the coordinates of the points, one dimension after the
+    other, and the solution, ordered as in HyParComputeRHS(). Returns 0, or another number on an
+    error, which ends the simulation on all its ranks. */
+typedef int (*HyParInitialFunction)(void *context, int ndims, int nvars, const int *start, const int *size,
+                                    double *x, double *u);
+
+/*! A function that takes the solution at a time on the points of a rank: arguments as for
+    #HyParInitialFunction, with the time in place of the coordinates. The array is valid during the
+    call. */
+typedef int (*HyParOutputFunction)(void *context, int ndims, int nvars, const int *start, const int *size,
+                                   double t, const double *u);
+
+/*! Take the grid and the initial solution from a function, which every rank calls for its points,
+    instead of the file initial.inp. After HyParCreate() and before HyParInitialize(). For single
+    simulations. */
+int HyParSetInitialFunction(HyParInstance*, HyParInitialFunction, void *context);
+
+/*! Give the solutions to a function, which every rank calls for its points, instead of writing them
+    to files: the initial one, one every file_op_iter time steps, and the final one. After
+    HyParCreate() and before HyParSolve(). For single simulations. */
+int HyParSetOutputFunction(HyParInstance*, HyParOutputFunction, void *context);
+
 /*! Read the input files and the initial solution, and initialize the simulation */
 int HyParInitialize(HyParInstance*);
 
@@ -57,8 +81,12 @@ int HyParLocalGrid(HyParInstance*, int *ndims, int *nvars, int *start, int *size
     HyParInitialize(). Both arrays hold the points of this rank (HyParLocalGrid()) without ghost
     points, ordered as in the solution files: the components of a point are contiguous, and the first
     dimension varies fastest. Called by all the ranks of the simulation; the solution of the
-    simulation does not change. For single simulations, on CPUs. */
+    simulation does not change. For single simulations. */
 int HyParComputeRHS(HyParInstance*, const double *u, double t, double *rhs);
+
+/*! HyParComputeRHS() with both arrays in GPU memory, for a CUDA build and a simulation with
+    use_gpu. */
+int HyParComputeRHSDevice(HyParInstance*, const double *u, double t, double *rhs);
 
 /*! Free the simulation and set the pointer to NULL */
 int HyParDestroy(HyParInstance**);

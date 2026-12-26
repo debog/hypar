@@ -17,5 +17,6 @@ libSimulation_a_SOURCES = \
 	SingleSimulationDefine.cpp \
 	SingleSimulationRHS.cpp \
   Solve.cpp \
+  SolutionFunctions.c \
   SolvePETSc.cpp \
   WriteInputs.c

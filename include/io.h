@@ -7,6 +7,7 @@
 #define _IO_H_
 
 int ReadArray(int,int,int*,int*,int,void*,void*,double*,double*,char*,int*);
+int GridGhostPoints(int,int*,int,void*,double*);
 
 int ReadArraywInterp( int,
                       int,

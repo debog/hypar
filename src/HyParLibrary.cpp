@@ -270,6 +270,32 @@ int HyParComputeRHS(HyParInstance *a_run, /*!< the simulation */
   return checkStep(a_run, "ComputeRHS", a_run->m_sim->ComputeRHS(a_u, a_t, a_rhs));
 }
 
+/*! Compute the right-hand side with arrays in GPU memory */
+int HyParComputeRHSDevice(HyParInstance *a_run, /*!< the simulation */
+                          const double  *a_u,   /*!< solution on this rank */
+                          double        a_t,    /*!< time */
+                          double        *a_rhs  /*!< right-hand side on this rank */ )
+{
+  if (!a_run->m_initialized) { return 1; }
+  return checkStep(a_run, "ComputeRHSDevice", a_run->m_sim->ComputeRHSDevice(a_u, a_t, a_rhs));
+}
+
+/*! Take the grid and the initial solution from a function */
+int HyParSetInitialFunction(HyParInstance         *a_run,     /*!< the simulation */
+                            HyParInitialFunction  a_function, /*!< the function */
+                            void                  *a_context  /*!< its first argument */ )
+{
+  return checkStep(a_run, "SetInitialFunction", a_run->m_sim->SetInitialFunction(a_function, a_context));
+}
+
+/*! Give the solutions to a function */
+int HyParSetOutputFunction( HyParInstance       *a_run,     /*!< the simulation */
+                            HyParOutputFunction a_function, /*!< the function */
+                            void                *a_context  /*!< its first argument */ )
+{
+  return checkStep(a_run, "SetOutputFunction", a_run->m_sim->SetOutputFunction(a_function, a_context));
+}
+
 /*! Free a simulation; the arrays of one whose initialization failed cannot be freed, since only
     some of them were allocated. */
 int HyParDestroy(HyParInstance **a_run /*!< the simulation */)

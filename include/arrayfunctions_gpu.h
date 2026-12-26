@@ -30,6 +30,9 @@ void gpuArrayAXPY(const double*,double,double*,int);
 void gpuArrayBlockMultiply(double*,const double*,int,int);
 double gpuArraySumSquarenD(int,int,int*,int,int*,double*);
 
+void gpuArrayAddGhosts(int,int,const int*,int,const double*,double*);
+void gpuArrayRemoveGhosts(int,int,const int*,int,const double*,double*);
+
 void gpuArrayCopy1DNewScheme(const double*,double*,int,int);
 void gpuArrayCheckEqual(const char*,const double*,const double*,int,int);
 void gpuArrayCheckEqual2(const char*,const double*,const double*,int);

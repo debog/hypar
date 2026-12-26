@@ -19,6 +19,7 @@
 #include <simulation_object.h>
 
 int VolumeIntegral(double*,double*,void*,void*);
+int CallInitialFunction(void*,void*);
 
 /*! Read in initial solution from file, and compute grid spacing
     and volume integral of the initial solution */
@@ -41,27 +42,36 @@ int InitialSolution ( void  *s,   /*!< Array of simulation objects of type #Simu
       strcat(fname_root, index);
     }
 
-    ierr = ReadArray( simobj[n].solver.ndims,
-                      simobj[n].solver.nvars,
-                      simobj[n].solver.dim_global,
-                      simobj[n].solver.dim_local,
-                      simobj[n].solver.ghosts,
-                      &(simobj[n].solver),
-                      &(simobj[n].mpi),
-                      simobj[n].solver.x,
-                      simobj[n].solver.u,
-                      fname_root,
-                      &flag );
-    if (ierr) {
-      fprintf(stderr, "Error in InitialSolution() on rank %d.\n",
-              simobj[n].mpi.rank);
-      return ierr;
+    if (simobj[n].solver.InitialFunction) {
+      ierr = CallInitialFunction(&(simobj[n].solver), &(simobj[n].mpi));
+      if (ierr) {
+        fprintf(stderr, "Error in InitialSolution() on rank %d: no initial solution.\n",
+                simobj[n].mpi.rank);
+        return ierr;
+      }
+    } else {
+      ierr = ReadArray( simobj[n].solver.ndims,
+                        simobj[n].solver.nvars,
+                        simobj[n].solver.dim_global,
+                        simobj[n].solver.dim_local,
+                        simobj[n].solver.ghosts,
+                        &(simobj[n].solver),
+                        &(simobj[n].mpi),
+                        simobj[n].solver.x,
+                        simobj[n].solver.u,
+                        fname_root,
+                        &flag );
+      if (ierr) {
+        fprintf(stderr, "Error in InitialSolution() on rank %d.\n",
+                simobj[n].mpi.rank);
+        return ierr;
+      }
+      if (!flag) {
+        fprintf(stderr,"Error: initial solution file not found.\n");
+        return(1);
+      }
+      CHECKERR(ierr);
     }
-    if (!flag) {
-      fprintf(stderr,"Error: initial solution file not found.\n");
-      return(1);
-    }
-    CHECKERR(ierr);
 
     /* exchange MPI-boundary values of u between processors */
     MPIExchangeBoundariesnD(  simobj[n].solver.ndims,

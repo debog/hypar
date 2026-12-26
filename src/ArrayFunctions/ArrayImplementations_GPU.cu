@@ -80,6 +80,42 @@ void ArrayCopy1DNewScheme_kernel( const double* __restrict__ src,   /*!< source 
     return;
 }
 
+/*! Copy a multidimensional array without ghost points and with contiguous components (as in the
+    solution files) to an array with ghost points in the layout of the GPU arrays, or back; the
+    ghost points do not change. \sa gpuArrayAddGhosts(), gpuArrayRemoveGhosts() */
+template <bool add_ghosts>
+__global__
+void ArrayGhosts_kernel(  const double* __restrict__ src,   /*!< source array */
+                          double* __restrict__ dest,        /*!< destination array */
+                          int           nvars,              /*!< number of components */
+                          int           npoints,            /*!< number of points without ghost points */
+                          int           npoints_wghosts,    /*!< number of points with ghost points */
+                          int           ghosts,             /*!< number of ghost points */
+                          int           n0,                 /*!< number of points in dimension 0 */
+                          int           n1,                 /*!< number of points in dimension 1 */
+                          int           ndims               /*!< number of dimensions */ )
+{
+    int p = threadIdx.x + (blockIdx.x * blockDim.x);
+    if (p < npoints) {
+      int q = p % n0 + ghosts;
+      if (ndims > 1) { q += ((p / n0) % n1 + ghosts) * (n0 + 2*ghosts); }
+      if (ndims > 2) { q += (p / (n0*n1) + ghosts) * (n0 + 2*ghosts) * (n1 + 2*ghosts); }
+      for (int v=0; v<nvars; v++) {
+#ifdef CUDA_VAR_ORDERDING_AOS
+        int k = q*nvars + v;
+#else
+        int k = q + v*npoints_wghosts;
+#endif
+        if (add_ghosts) {
+          dest[k] = src[p*nvars+v];
+        } else {
+          dest[p*nvars+v] = src[k];
+        }
+      }
+    }
+    return;
+}
+
 /*! Set device */
 void gpuSetDevice(int device /*!< device */)
 {
@@ -261,3 +297,48 @@ void gpuArrayCheckEqual( const char*   msg,      /*!< message */
     return;
 }
 
+/*! Copy between arrays without and with ghost points, see ArrayGhosts_kernel() */
+template <bool add_ghosts>
+static void arrayGhosts(int           ndims,  /*!< number of dimensions (at most #GPU_MAX_NDIMS) */
+                        int           nvars,  /*!< number of components */
+                        const int*    dim,    /*!< number of points by dimension (CPU memory) */
+                        int           ghosts, /*!< number of ghost points */
+                        const double* src,    /*!< source array */
+                        double*       dest    /*!< destination array */ )
+{
+    int npoints = 1, npoints_wghosts = 1;
+    for (int d=0; d<ndims; d++) {
+      npoints *= dim[d];
+      npoints_wghosts *= (dim[d] + 2*ghosts);
+    }
+    int nblocks = (npoints-1) / GPU_THREADS_PER_BLOCK + 1;
+    ArrayGhosts_kernel<add_ghosts><<<nblocks, GPU_THREADS_PER_BLOCK>>>( src, dest, nvars, npoints,
+                                                                        npoints_wghosts, ghosts, dim[0],
+                                                                        (ndims > 1 ? dim[1] : 1), ndims );
+    cudaDeviceSynchronize();
+    return;
+}
+
+/*! Copy an array without ghost points and with contiguous components to an array with ghost points
+    in the layout of the GPU arrays; the ghost points do not change */
+void gpuArrayAddGhosts( int           ndims,  /*!< number of dimensions (at most #GPU_MAX_NDIMS) */
+                        int           nvars,  /*!< number of components */
+                        const int*    dim,    /*!< number of points by dimension (CPU memory) */
+                        int           ghosts, /*!< number of ghost points */
+                        const double* src,    /*!< array without ghost points */
+                        double*       dest    /*!< array with ghost points */ )
+{
+    arrayGhosts<true>(ndims, nvars, dim, ghosts, src, dest);
+}
+
+/*! Copy an array with ghost points in the layout of the GPU arrays to an array without ghost points
+    and with contiguous components */
+void gpuArrayRemoveGhosts(int           ndims,  /*!< number of dimensions (at most #GPU_MAX_NDIMS) */
+                          int           nvars,  /*!< number of components */
+                          const int*    dim,    /*!< number of points by dimension (CPU memory) */
+                          int           ghosts, /*!< number of ghost points */
+                          const double* src,    /*!< array with ghost points */
+                          double*       dest    /*!< array without ghost points */ )
+{
+    arrayGhosts<false>(ndims, nvars, dim, ghosts, src, dest);
+}
