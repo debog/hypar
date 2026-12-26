@@ -40,6 +40,31 @@ jobs:
         export HYPAR_DIR=$GITHUB_WORKSPACE
         $HYPAR_DIR/.github/workflows/tests/test_mpi.sh
 
+    - name: Compare build flags on the differing cases
+      if: failure()
+      run: |
+        lscpu | grep 'Model name'
+        cd ../
+        export PKG_CONFIG_PATH=$PWD/fftw-3.3.10/lib/pkgconfig
+        export MPI_EXEC="mpirun --oversubscribe" HYPAR_EXEC_OTHER_ARGS=""
+        for v in o3-gnu99 o3-c99 o2-gnu99; do
+          case $v in
+            o3-gnu99) a="-DCMAKE_BUILD_TYPE=Release" ;;
+            o3-c99) a="-DCMAKE_BUILD_TYPE=Release -DCMAKE_C_EXTENSIONS=OFF" ;;
+            o2-gnu99) a="-DCMAKE_BUILD_TYPE=RelWithDebInfo" ;;
+          esac
+          cmake -S $GITHUB_WORKSPACE -B b-$v -DENABLE_FFTW=ON $a > /dev/null
+          cmake --build b-$v -j4 > /dev/null
+          grep -h 'C_FLAGS' b-$v/src/CMakeFiles/HyParFunctions.dir/flags.make
+          for c in 1d_euler_laxshocktube 3d_numa_bubble; do
+            rm -rf run && cp -r benchmarks/$c run
+            (cd run && HYPAR_EXEC_W_PATH=$PWD/../b-$v/src/HyPar bash run.sh > /dev/null
+             for f in $(cat diff_file_list); do
+               echo "$v $c $f"; ../HYPAR_DIFF -r 1.0e-14 $f ../benchmarks/$c/$f
+             done)
+          done
+        done
+
   petsc:
     name: OpenMPI w/ PETSc
     runs-on: ubuntu-latest
