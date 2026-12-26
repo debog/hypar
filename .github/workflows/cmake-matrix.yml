@@ -23,6 +23,10 @@ jobs:
             cmake_options: "-DENABLE_OMP=ON"
             deps: "openmpi-bin libopenmpi-dev"
 
+          - name: "MPI + shared library"
+            cmake_options: "-DENABLE_SHARED=ON"
+            deps: "mpich libmpich-dev"
+
           - name: "MPI + ScaLAPACK"
             cmake_options: "-DENABLE_SCALAPACK=ON"
             deps: "openmpi-bin libopenmpi-dev libblas-dev liblapack-dev libscalapack-mpi-dev"

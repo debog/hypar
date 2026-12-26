@@ -95,8 +95,8 @@ class Simulation
     virtual bool isDefined() const = 0;
 
 #ifndef serial
-    /*! Duplicate MPI communicators */
-    virtual int mpiCommDup() = 0;
+    /*! Duplicate the MPI communicator of the simulations */
+    virtual int mpiCommDup(MPI_Comm) = 0;
 #endif
 
 #ifdef with_petsc

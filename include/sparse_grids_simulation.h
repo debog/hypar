@@ -177,14 +177,14 @@ class SparseGridsSimulation : public Simulation
 
 #ifndef serial
     /*! Create duplicate MPI communicators */
-    inline int mpiCommDup()
+    inline int mpiCommDup(MPI_Comm a_comm /*!< communicator to duplicate */)
     {
       if (!m_sim_fg) {
         fprintf(stderr, "Error in SparseGridsSimulation::mpiCommDup()\n");
         fprintf(stderr, "  m_sim_fg is not allocated on rank %d!\n", m_rank);
         return 1;
       }
-      MPI_Comm_dup(MPI_COMM_WORLD, &(m_sim_fg->mpi.world));
+      MPI_Comm_dup(a_comm, &(m_sim_fg->mpi.world));
       return 0;
     }
 #endif
