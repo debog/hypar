@@ -63,11 +63,11 @@ jobs:
 
   cuda:
     name: MPICH + CUDA
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
     - uses: actions/checkout@v3
     - name: dependencies
-      run: source .github/workflows/dependencies/dependencies_nvcc11.sh
+      run: source .github/workflows/dependencies/dependencies_nvcc.sh
     - name: configure
       run: autoreconf -i && CUDA_CFLAGS="-I/usr/include/x86_64-linux-gnu/mpich/" ./configure --enable-cuda --with-cuda-dir=/usr/local/cuda
     - name: make
