@@ -2,6 +2,8 @@ cmake_minimum_required(VERSION 3.12)
 project(HyPar VERSION 4.1 LANGUAGES C CXX)
 
 set(CMAKE_C_STANDARD 99)
+# ISO C (no fused multiply-adds), as in the Autotools build
+set(CMAKE_C_EXTENSIONS OFF)
 set(CMAKE_CXX_STANDARD 11)
 
 option(ENABLE_SERIAL "Enable serial mode" OFF)
