@@ -89,7 +89,7 @@ if(ENABLE_CUDA)
     add_hypar_cuda_library(ArrayFunctions_GPU ArrayFunctions)
 endif()
 
-add_executable(HyPar main.cpp)
+add_executable(HyPar main.cpp HyParLibrary.cpp)
 
 target_link_libraries(HyPar
     SparseGrids
