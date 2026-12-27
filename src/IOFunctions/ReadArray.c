@@ -9,6 +9,7 @@
 #include <basic.h>
 #include <arrayfunctions.h>
 #include <mpivars.h>
+#include <io.h>
 #include <hypar.h>
 
 static int ReadArraySerial    (int,int,int*,int*,int,void*,void*,double*,double*,char*,int*);
