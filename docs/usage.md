@@ -66,6 +66,7 @@ ierr = HyParDestroy(&run);                    if (ierr) { return ierr; }
 - The program initializes and finalizes MPI (and PETSc, for PETSc time integration).
 - Any number of simulations can be run, one after another; different communicators can run different simulations at the same time, each in its own directory.
 - Ensemble and sparse grids simulations need all the ranks of `MPI_COMM_WORLD`.
+- After `HyParInitialize()`, `HyParComputeRHS()` computes the right-hand side of the semi-discrete equation from a solution of the calling program, for a time integrator or a solver of its own. `HyParLocalGrid()` gives the part of the grid on each rank. Both need a single simulation; `HyParSolve()` is not needed.
 - `HyParLibraryVersion()` returns the version of the interface, for programs that load the library at run time.
 
 ## Required Input Files

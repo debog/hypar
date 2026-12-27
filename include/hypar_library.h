@@ -48,6 +48,18 @@ int HyParInitialize(HyParInstance*);
 /*! Solve in time, write the solutions to file, and report the errors and wall times */
 int HyParSolve(HyParInstance*);
 
+/*! The part of the grid that this rank holds, after HyParInitialize(): the numbers of dimensions
+    and solution components, and in each dimension the global index of the first point and the
+    number of points (both arrays may be NULL). For single simulations. */
+int HyParLocalGrid(HyParInstance*, int *ndims, int *nvars, int *start, int *size);
+
+/*! Compute the right-hand side of the semi-discrete equation, du/dt = rhs(u,t), after
+    HyParInitialize(). Both arrays hold the points of this rank (HyParLocalGrid()) without ghost
+    points, ordered as in the solution files: the components of a point are contiguous, and the first
+    dimension varies fastest. Called by all the ranks of the simulation; the solution of the
+    simulation does not change. For single simulations, on CPUs. */
+int HyParComputeRHS(HyParInstance*, const double *u, double t, double *rhs);
+
 /*! Free the simulation and set the pointer to NULL */
 int HyParDestroy(HyParInstance**);
 
