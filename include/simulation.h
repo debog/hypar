@@ -96,6 +96,17 @@ class Simulation
         an error if not implemented */
     virtual int ComputeRHS(const double*, double, double*) { return 1; }
 
+    /*! Compute the right-hand side with arrays in GPU memory; an error if not implemented */
+    virtual int ComputeRHSDevice(const double*, double, double*) { return 1; }
+
+    /*! Take the grid and the initial solution from a function, instead of a file; an error if not
+        implemented */
+    virtual int SetInitialFunction(int (*)(void*,int,int,const int*,const int*,double*,double*), void*) { return 1; }
+
+    /*! Give the solutions to a function, instead of writing them to files; an error if not
+        implemented */
+    virtual int SetOutputFunction(int (*)(void*,int,int,const int*,const int*,double,const double*), void*) { return 1; }
+
     /*! Write simulation errors and wall times to file */
     virtual void WriteErrors(double, double) = 0;
 

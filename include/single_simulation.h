@@ -34,11 +34,13 @@ class SingleSimulation : public Simulation
       m_sim = nullptr;
       m_nproc = -1;
       m_rank = -1;
+      m_gpu_u = m_gpu_rhs = m_gpu_u_wghosts = m_gpu_rhs_wghosts = nullptr;
     }
 
     /*! Destructor */
     ~SingleSimulation()
     {
+      FreeRHSArrays();
       int err = Cleanup((void*) m_sim, _NSIMS_);
       if (err) {
         printf( "Error: CleanUp() returned with status %d on process %d.\n",
@@ -134,6 +136,15 @@ class SingleSimulation : public Simulation
     /*! Compute the right-hand side of the semi-discrete equation */
     int ComputeRHS(const double*, double, double*);
 
+    /*! Compute the right-hand side with arrays in GPU memory */
+    int ComputeRHSDevice(const double*, double, double*);
+
+    /*! Take the grid and the initial solution from a function, instead of a file */
+    int SetInitialFunction(int (*)(void*,int,int,const int*,const int*,double*,double*), void*);
+
+    /*! Give the solutions to a function, instead of writing them to files */
+    int SetOutputFunction(int (*)(void*,int,int,const int*,const int*,double,const double*), void*);
+
     /*! Write simulation errors and wall times to file */
     inline void WriteErrors(double a_wt_solver,
                             double a_wt_total )
@@ -186,6 +197,14 @@ class SingleSimulation : public Simulation
 
     std::vector<double> m_rhs_solution, /*!< Solution with ghost points, in ComputeRHS() */
                         m_rhs_value;    /*!< Right-hand side with ghost points, in ComputeRHS() */
+
+    double  *m_gpu_u,             /*!< Solution without ghost points in GPU memory, in ComputeRHS() */
+            *m_gpu_rhs,           /*!< Right-hand side without ghost points in GPU memory, in ComputeRHS() */
+            *m_gpu_u_wghosts,     /*!< Solution with ghost points in GPU memory, in ComputeRHSDevice() */
+            *m_gpu_rhs_wghosts;   /*!< Right-hand side with ghost points in GPU memory, in ComputeRHSDevice() */
+
+    /*! Free the arrays in GPU memory of ComputeRHS() and ComputeRHSDevice() */
+    void FreeRHSArrays();
 
   private:
 

@@ -9,6 +9,7 @@
 #include <basic.h>
 #include <arrayfunctions.h>
 #include <mpivars.h>
+#include <io.h>
 #include <hypar.h>
 
 static int ReadArraySerial    (int,int,int*,int*,int,void*,void*,double*,double*,char*,int*);
@@ -56,37 +57,53 @@ int ReadArray(
     return(1);
   }
 
-  if (x) {
-    int offset, d;
-    /* exchange MPI-boundary values of x between processors */
-    offset = 0;
-    for (d = 0; d < ndims; d++) {
-      IERR MPIExchangeBoundaries1D(mpi,&x[offset],dim_local[d],
-                                   ghosts,d,ndims); CHECKERR(ierr);
-      offset  += (dim_local [d] + 2*ghosts);
-    }
-    /* fill in ghost values of x at physical boundaries by extrapolation */
-    offset = 0;
-    for (d = 0; d < ndims; d++) {
-      double *X     = &x[offset];
-      int    *dim   = dim_local, i;
-      if (mpi->ip[d] == 0) {
-        /* fill left boundary along this dimension */
-        for (i = 0; i < ghosts; i++) {
-          int delta = ghosts - i;
-          X[i] = X[ghosts] + ((double) delta) * (X[ghosts]-X[ghosts+1]);
-        }
+  if (x) { IERR GridGhostPoints(ndims,dim_local,ghosts,mpi,x); CHECKERR(ierr); }
+
+  return(0);
+}
+
+/*! Fill the ghost points of the grid: from the neighboring processors, and by extrapolation at the
+    physical boundaries */
+int GridGhostPoints(
+                    int     ndims,      /*!< Number of spatial dimensions */
+                    int     *dim_local, /*!< Integer array of size ndims with local grid size in each dimension */
+                    int     ghosts,     /*!< Number of ghost points */
+                    void    *m,         /*!< MPI object of type #MPIVariables */
+                    double  *x          /*!< Grid, one dimension after the other */
+                   )
+{
+  MPIVariables  *mpi = (MPIVariables*) m;
+  int           offset, d;
+  _DECLARE_IERR_;
+
+  /* exchange MPI-boundary values of x between processors */
+  offset = 0;
+  for (d = 0; d < ndims; d++) {
+    IERR MPIExchangeBoundaries1D(mpi,&x[offset],dim_local[d],
+                                 ghosts,d,ndims); CHECKERR(ierr);
+    offset  += (dim_local [d] + 2*ghosts);
+  }
+  /* fill in ghost values of x at physical boundaries by extrapolation */
+  offset = 0;
+  for (d = 0; d < ndims; d++) {
+    double *X     = &x[offset];
+    int    *dim   = dim_local, i;
+    if (mpi->ip[d] == 0) {
+      /* fill left boundary along this dimension */
+      for (i = 0; i < ghosts; i++) {
+        int delta = ghosts - i;
+        X[i] = X[ghosts] + ((double) delta) * (X[ghosts]-X[ghosts+1]);
       }
-      if (mpi->ip[d] == mpi->iproc[d]-1) {
-        /* fill right boundary along this dimension */
-        for (i = dim[d]+ghosts; i < dim[d]+2*ghosts; i++) {
-          int delta = i - (dim[d]+ghosts-1);
-          X[i] =  X[dim[d]+ghosts-1]
-                  + ((double) delta) * (X[dim[d]+ghosts-1]-X[dim[d]+ghosts-2]);
-        }
-      }
-      offset  += (dim[d] + 2*ghosts);
     }
+    if (mpi->ip[d] == mpi->iproc[d]-1) {
+      /* fill right boundary along this dimension */
+      for (i = dim[d]+ghosts; i < dim[d]+2*ghosts; i++) {
+        int delta = i - (dim[d]+ghosts-1);
+        X[i] =  X[dim[d]+ghosts-1]
+                + ((double) delta) * (X[dim[d]+ghosts-1]-X[dim[d]+ghosts-2]);
+      }
+    }
+    offset  += (dim[d] + 2*ghosts);
   }
 
   return(0);

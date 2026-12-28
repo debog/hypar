@@ -207,6 +207,16 @@ typedef struct main_parameters {
   /*! auxiliary output filename root */
   char aux_op_fname_root[_MAX_STRING_SIZE_];
 
+  /*! Function of a program that runs HyPar as a library: gives the grid and the initial solution,
+      instead of the file (NULL: file). See HyParSetInitialFunction(). */
+  int (*InitialFunction)          (void*,int,int,const int*,const int*,double*,double*);
+  void *initial_context; /*!< first argument of #HyPar::InitialFunction */
+
+  /*! Function of a program that runs HyPar as a library: takes the solutions, instead of files
+      (NULL: files). See HyParSetOutputFunction(). */
+  int (*OutputFunction)           (void*,int,int,const int*,const int*,double,const double*);
+  void *output_context; /*!< first argument of #HyPar::OutputFunction */
+
   /*! Pointer to the function to write the solution to file, assigned in InitializeSolvers() */
   int (*WriteOutput)              (int,int,int*,double*,double*,char*,int*);
 
