@@ -117,6 +117,7 @@ end
 | `immersed_body` | string | Immersed body STL filename | `none` |
 | `use_gpu` | string | Use GPU? (`yes`/`no`) | `no` |
 | `gpu_device_no` | int | GPU device number | -1 |
+| `gpu_aware_mpi` | string | Can MPI access GPU memory? (`yes`/`no`); with `no`, messages go through host memory | `yes` |
 
 **Example:**
 ```

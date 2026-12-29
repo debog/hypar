@@ -56,6 +56,7 @@ immersed_body      | char[]       | #HyPar::ib_filename           | "none"
 size_exact         | int[ndims]   | #HyPar::dim_global_ex         | #HyPar::dim_global
 use_gpu            | char[]       | #HyPar::use_gpu               | no
 gpu_device_no      | int          | #HyPar::gpu_device_no         | -1
+gpu_aware_mpi      | char[]       | #MPIVariables::gpu_aware_mpi  | yes
 
 \b Notes:
 + "ndims" \b must be specified \b before "size" and "iproc".
