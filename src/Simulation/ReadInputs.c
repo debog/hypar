@@ -56,6 +56,7 @@
     size_exact         | int[ndims]   | #HyPar::dim_global_ex         | #HyPar::dim_global
     use_gpu            | char[]       | #HyPar::use_gpu               | no
     gpu_device_no      | int          | #HyPar::gpu_device_no         | -1
+    gpu_aware_mpi      | char[]       | #MPIVariables::gpu_aware_mpi  | yes
 
     \b Notes:
     + "ndims" \b must be specified \b before "size".
@@ -127,6 +128,7 @@ int ReadInputs( void  *s,     /*!< Array of simulation objects of type #Simulati
 #if defined(HAVE_CUDA)
       sim[n].solver.use_gpu         = 0;
       sim[n].solver.gpu_device_no   = -1;
+      sim[n].mpi.gpu_aware_mpi      = 1;
 #endif
       strcpy(sim[n].solver.time_scheme        ,"euler"         );
       strcpy(sim[n].solver.time_scheme_type   ," "             );
@@ -418,6 +420,12 @@ int ReadInputs( void  *s,     /*!< Array of simulation objects of type #Simulati
 
           int n;
           for (n = 1; n < nsims; n++) sim[n].solver.gpu_device_no = sim[0].solver.gpu_device_no;
+        } else if (!strcmp(word, "gpu_aware_mpi")) {
+          ferr = fscanf(in,"%s",word);
+          if (!strcmp(word, "no") || !strcmp(word, "false")) sim[0].mpi.gpu_aware_mpi = 0;
+
+          int n;
+          for (n = 1; n < nsims; n++) sim[n].mpi.gpu_aware_mpi = sim[0].mpi.gpu_aware_mpi;
         }
 #endif
         else if (strcmp(word, "end")) {
@@ -487,6 +495,7 @@ int ReadInputs( void  *s,     /*!< Array of simulation objects of type #Simulati
 #if defined(HAVE_CUDA)
     MPIBroadcast_integer(&(sim[n].solver.use_gpu)       ,1                  ,0,&(sim[n].mpi.world));
     MPIBroadcast_integer(&(sim[n].solver.gpu_device_no) ,1                  ,0,&(sim[n].mpi.world));
+    MPIBroadcast_integer(&(sim[n].mpi.gpu_aware_mpi)    ,1                  ,0,&(sim[n].mpi.world));
 #endif
     MPIBroadcast_character(sim[n].solver.time_scheme        ,_MAX_STRING_SIZE_,0,&(sim[n].mpi.world));
     MPIBroadcast_character(sim[n].solver.time_scheme_type   ,_MAX_STRING_SIZE_,0,&(sim[n].mpi.world));

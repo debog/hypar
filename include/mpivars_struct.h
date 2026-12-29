@@ -59,6 +59,7 @@ typedef struct mpi_variables {
   int    *cpu_dim;
   double *gpu_sendbuf,
          *gpu_recvbuf;
+  int    gpu_aware_mpi; /*!< Whether MPI accesses GPU memory; otherwise messages go through host memory */
 #endif
 } MPIVariables;
 

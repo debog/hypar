@@ -102,6 +102,7 @@ int WriteInputs ( void  *s,     /*!< Array of simulation objects of type #Simula
 #if defined(HAVE_CUDA)
     printf("  Use GPU                                    : %s\n"     ,(sim[0].solver.use_gpu == 1)? "yes" : "no");
     printf("  GPU device no                              : %d\n"     ,(sim[0].solver.gpu_device_no));
+    printf("  GPU-aware MPI                              : %s\n"     ,(sim[0].mpi.gpu_aware_mpi == 1)? "yes" : "no");
 #endif
     printf("  Physical model                             : %s\n"     ,sim[0].solver.model               );
     if (sim[0].solver.flag_ib) {

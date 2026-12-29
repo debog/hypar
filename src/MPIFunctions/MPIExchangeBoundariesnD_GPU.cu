@@ -7,6 +7,28 @@
 #include <arrayfunctions_gpu.h>
 #include <mpivars.h>
 
+#ifndef serial
+/*! Copy the messages to or from every neighbor between the GPU buffers and the host buffers of
+    MPIVariables, for an MPI library that cannot access GPU memory */
+static void copyMessages(
+  double             *dst,            /*!< Destination buffer */
+  const double       *src,            /*!< Source buffer */
+  int                ndims,           /*!< Number of spatial dimensions */
+  const int          *neighbor_rank,  /*!< Ranks of the neighbors (-1 -> none) */
+  const int          *bufdim,         /*!< Number of ghost points along each dimension */
+  int                nvars,           /*!< Number of variables */
+  int                stride,          /*!< Distance between the messages in the buffers */
+  enum gpuMemcpyKind kind             /*!< Direction of the copy */
+)
+{
+  for (int n = 0; n < 2*ndims; n++) {
+    if (neighbor_rank[n] != -1) {
+      gpuMemcpy(&dst[n*stride], &src[n*stride], bufdim[n/2]*nvars*sizeof(double), kind);
+    }
+  }
+}
+#endif
+
 #ifdef CUDA_VAR_ORDERDING_AOS
 
 /*! Kernel function for gpuMPIExchangeBoundariesnD() */
@@ -194,6 +216,8 @@ extern "C" int gpuMPIExchangeBoundariesnD(
   /* calculate dimensions of each of the send-receive regions */
   double *sendbuf = mpi->gpu_sendbuf;
   double *recvbuf = mpi->gpu_recvbuf;
+  double *mpi_sendbuf = mpi->gpu_aware_mpi ? sendbuf : mpi->sendbuf;
+  double *mpi_recvbuf = mpi->gpu_aware_mpi ? recvbuf : mpi->recvbuf;
   int    stride   = mpi->maxbuf;
   int    bufdim[ndims];
   for (d = 0; d < ndims; d++) {
@@ -208,11 +232,11 @@ extern "C" int gpuMPIExchangeBoundariesnD(
   /* post the receive requests */
   for (d = 0; d < ndims; d++) {
     if (neighbor_rank[2*d  ] != -1) {
-      MPI_Irecv(&recvbuf[2*d*stride],bufdim[d]*nvars,MPI_DOUBLE,neighbor_rank[2*d  ],1630,
+      MPI_Irecv(&mpi_recvbuf[2*d*stride],bufdim[d]*nvars,MPI_DOUBLE,neighbor_rank[2*d  ],1630,
                 mpi->world,&rcvreq[2*d]);
     }
     if (neighbor_rank[2*d+1] != -1) {
-      MPI_Irecv(&recvbuf[(2*d+1)*stride],bufdim[d]*nvars,MPI_DOUBLE,neighbor_rank[2*d+1],1631,
+      MPI_Irecv(&mpi_recvbuf[(2*d+1)*stride],bufdim[d]*nvars,MPI_DOUBLE,neighbor_rank[2*d+1],1631,
                 mpi->world,&rcvreq[2*d+1]);
     }
   }
@@ -233,14 +257,18 @@ extern "C" int gpuMPIExchangeBoundariesnD(
   }
   cudaDeviceSynchronize();
 
+  if (!mpi->gpu_aware_mpi) {
+    copyMessages(mpi_sendbuf,sendbuf,ndims,neighbor_rank,bufdim,nvars,stride,gpuMemcpyDeviceToHost);
+  }
+
   /* send the data */
   for (d = 0; d < ndims; d++) {
     if (neighbor_rank[2*d  ] != -1) {
-      MPI_Isend(&sendbuf[2*d*stride],bufdim[d]*nvars,MPI_DOUBLE,neighbor_rank[2*d  ],1631,
+      MPI_Isend(&mpi_sendbuf[2*d*stride],bufdim[d]*nvars,MPI_DOUBLE,neighbor_rank[2*d  ],1631,
                 mpi->world,&sndreq[2*d]);
     }
     if (neighbor_rank[2*d+1] != -1) {
-      MPI_Isend(&sendbuf[(2*d+1)*stride],bufdim[d]*nvars,MPI_DOUBLE,neighbor_rank[2*d+1],1630,
+      MPI_Isend(&mpi_sendbuf[(2*d+1)*stride],bufdim[d]*nvars,MPI_DOUBLE,neighbor_rank[2*d+1],1630,
                 mpi->world,&sndreq[2*d+1]);
     }
   }
@@ -248,6 +276,9 @@ extern "C" int gpuMPIExchangeBoundariesnD(
   /* Wait till data is done received */
   MPI_Status status_arr[2*ndims];
   MPI_Waitall(2*ndims,rcvreq,status_arr);
+  if (!mpi->gpu_aware_mpi) {
+    copyMessages(recvbuf,mpi_recvbuf,ndims,neighbor_rank,bufdim,nvars,stride,gpuMemcpyHostToDevice);
+  }
   /* copy received data to ghost points */
   for (d = 0; d < ndims; d++) {
     _ArrayCopy1D_(cpu_dim,bounds,ndims); bounds[d] = ghosts;
@@ -474,6 +505,8 @@ extern "C" int gpuMPIExchangeBoundariesnD(
   /* calculate dimensions of each of the send-receive regions */
   double *sendbuf = mpi->gpu_sendbuf;
   double *recvbuf = mpi->gpu_recvbuf;
+  double *mpi_sendbuf = mpi->gpu_aware_mpi ? sendbuf : mpi->sendbuf;
+  double *mpi_recvbuf = mpi->gpu_aware_mpi ? recvbuf : mpi->recvbuf;
   int    stride   = mpi->maxbuf;
   int    bufdim[ndims];
   for (d = 0; d < ndims; d++) {
@@ -488,11 +521,11 @@ extern "C" int gpuMPIExchangeBoundariesnD(
   /* post the receive requests */
   for (d = 0; d < ndims; d++) {
     if (neighbor_rank[2*d  ] != -1) {
-      MPI_Irecv(&recvbuf[2*d*stride],bufdim[d]*nvars,MPI_DOUBLE,neighbor_rank[2*d  ],1630,
+      MPI_Irecv(&mpi_recvbuf[2*d*stride],bufdim[d]*nvars,MPI_DOUBLE,neighbor_rank[2*d  ],1630,
                 mpi->world,&rcvreq[2*d]);
     }
     if (neighbor_rank[2*d+1] != -1) {
-      MPI_Irecv(&recvbuf[(2*d+1)*stride],bufdim[d]*nvars,MPI_DOUBLE,neighbor_rank[2*d+1],1631,
+      MPI_Irecv(&mpi_recvbuf[(2*d+1)*stride],bufdim[d]*nvars,MPI_DOUBLE,neighbor_rank[2*d+1],1631,
                 mpi->world,&rcvreq[2*d+1]);
     }
   }
@@ -515,14 +548,18 @@ extern "C" int gpuMPIExchangeBoundariesnD(
   }
   cudaDeviceSynchronize();
 
+  if (!mpi->gpu_aware_mpi) {
+    copyMessages(mpi_sendbuf,sendbuf,ndims,neighbor_rank,bufdim,nvars,stride,gpuMemcpyDeviceToHost);
+  }
+
   /* send the data */
   for (d = 0; d < ndims; d++) {
     if (neighbor_rank[2*d  ] != -1) {
-      MPI_Isend(&sendbuf[2*d*stride],bufdim[d]*nvars,MPI_DOUBLE,neighbor_rank[2*d  ],1631,
+      MPI_Isend(&mpi_sendbuf[2*d*stride],bufdim[d]*nvars,MPI_DOUBLE,neighbor_rank[2*d  ],1631,
                 mpi->world,&sndreq[2*d]);
     }
     if (neighbor_rank[2*d+1] != -1) {
-      MPI_Isend(&sendbuf[(2*d+1)*stride],bufdim[d]*nvars,MPI_DOUBLE,neighbor_rank[2*d+1],1630,
+      MPI_Isend(&mpi_sendbuf[(2*d+1)*stride],bufdim[d]*nvars,MPI_DOUBLE,neighbor_rank[2*d+1],1630,
                 mpi->world,&sndreq[2*d+1]);
     }
   }
@@ -530,6 +567,9 @@ extern "C" int gpuMPIExchangeBoundariesnD(
   /* Wait till data is done received */
   MPI_Waitall(2*ndims,rcvreq,MPI_STATUS_IGNORE);
 
+  if (!mpi->gpu_aware_mpi) {
+    copyMessages(recvbuf,mpi_recvbuf,ndims,neighbor_rank,bufdim,nvars,stride,gpuMemcpyHostToDevice);
+  }
   /* copy received data to ghost points */
   for (d = 0; d < ndims; d++) {
     _ArrayCopy1D_(cpu_dim,bounds,ndims); bounds[d] = ghosts;
